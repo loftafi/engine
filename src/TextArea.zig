@@ -323,7 +323,7 @@ pub inline fn layout(
     const maximum_width = @max(0, entity.maximum.width - horizontal_padding);
     const inner_width = clamp(minimum_width, parent_inner_width, maximum_width);
 
-    info("do text layout with width: {d}", .{inner_width});
+    trace("do text layout with width: {d}", .{inner_width});
     var box: BoxLayout = .init(inner_width, word_spacing, 0);
 
     for (entity.type.text_area.paragraphs.items, 0..) |paragraph, count| {
