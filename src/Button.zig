@@ -222,7 +222,7 @@ pub inline fn current_background(
 /// `hovered` or `pressed` status.
 inline fn textColour(entity: *const Entity, theme: *const Theme) Colour {
     var colour: Colour = switch (entity.style) {
-        .normal => theme.text_colour,
+        .normal, .undefined => theme.text_colour,
         .success => theme.success_text_colour,
         .failed => theme.failed_text_colour,
         .tinted => theme.tinted_text_colour,
@@ -274,7 +274,7 @@ inline fn buttonColour(entity: *const Entity, theme: *const Theme, texture: *sdl
             .tinted => theme.tinted_button_colour,
             .faded => theme.faded_button_colour,
             .emphasised => theme.emphasised_button_colour,
-            .normal => theme.button_colour,
+            .normal, .undefined => theme.button_colour,
             .background => theme.background_colour,
             .custom => entity.background.colour,
         };

@@ -3,20 +3,33 @@ pub const Chunker = @This();
 
 /// The raw text data we are chunking.
 data: []const u8 = "",
+form: Form = .text,
+style: engine.Theme.Style = .undefined,
+
+pub const Form = enum { text, bbcode };
 
 /// Create a `Chunker` with the data to be split.
-pub fn init(data: []const u8) Chunker {
+pub fn init(
+    data: []const u8,
+    form: Form,
+) Chunker {
     return .{
         .data = data,
+        .form = form,
+        .style = .undefined,
     };
 }
 
 /// Return the next word or CR token TextElement found in the text data.
-pub fn next(self: *Chunker, font: *Font.Language) ?TextElement {
+pub fn next(
+    self: *Chunker,
+    font: *Font.Language,
+) ?TextElement {
     if (self.data.len == 0) {
         return null;
     }
 
+    // Skip over whitespace
     while (self.data.len > 0) {
         if (is_eol(self.data[0])) {
             if (self.data.len > 1) {
@@ -29,7 +42,13 @@ pub fn next(self: *Chunker, font: *Font.Language) ?TextElement {
             }
             self.data.ptr += 1;
             self.data.len -= 1;
-            return .{ .text = cr, .width = 0, .font = font.default, .data = null };
+            return .{
+                .text = cr,
+                .width = 0,
+                .font = font.default,
+                .data = null,
+                .style = .undefined,
+            };
         }
         if (!is_whitespace(self.data[0])) {
             break;
@@ -38,18 +57,58 @@ pub fn next(self: *Chunker, font: *Font.Language) ?TextElement {
         self.data.len -= 1;
     }
 
+    if (self.data.len == 0) return null;
+
+    var in_tag: bool = false;
+    if (self.form == .bbcode and self.data[0] == '[') {
+        in_tag = true;
+    }
+
     var end: usize = 0;
     while (self.data.len > end) {
         const c = self.data[end];
+        if (c == ']' and in_tag) {
+            if (std.ascii.eqlIgnoreCase(self.data[1 .. end], "tinted")) {
+                self.style = .tinted;
+                end += 1;
+                self.data.ptr += end;
+                self.data.len -= end;
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1 .. end], "/tinted")) {
+                self.style = .undefined;
+                end += 1;
+                self.data.ptr += end;
+                self.data.len -= end;
+                in_tag = false;
+                return self.next(font);
+            } else {
+                warn("unknown tag = {s} in_tag={any}", .{ self.data[0 .. end + 1], in_tag });
+                in_tag = false;
+                return .{
+                    .text = self.data[0..end + 1],
+                    .width = 0,
+                    .font = font.default,
+                    .data = null,
+                    .style = self.style,
+                };
+            }
+        }
         if (c == '\\' and self.data.len > end + 1 and self.data[end + 1] == 'n') {
             if (end == 0) {
                 self.data.ptr += 2;
                 self.data.len -= 2;
-                return .{ .text = cr, .width = 0, .font = font.default, .data = null };
+                return .{
+                    .text = cr,
+                    .width = 0,
+                    .font = font.default,
+                    .data = null,
+                    .style = self.style,
+                };
             }
             break;
         }
-        if (is_whitespace_or_eol(c)) break;
+        if (is_whitespace_or_eol(c) or (end > 0 and c == '[' and self.form == .bbcode)) break;
         end += 1;
     }
 
@@ -62,6 +121,7 @@ pub fn next(self: *Chunker, font: *Font.Language) ?TextElement {
         .font = guess_language(token, font),
         .width = 0,
         .data = null,
+        .style = self.style,
     };
 }
 
@@ -179,22 +239,40 @@ pub inline fn is_chinese_letter(c: u21) bool {
 test "detect_chinese" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
-
     var display = try headless_display(allocator, io, 1024, 720, 2);
     defer display.destroy();
 
     try expect(display.font.chinese != display.font.english);
     try expect(display.font.chinese != display.font.default);
 
-    var data = Chunker.init("中文");
+    var data = Chunker.init("中文", .text);
     var item = data.next(&display.font);
     try expectEqualStrings("中文", item.?.text);
     try expectEqual(display.font.chinese, item.?.font);
     item = data.next(&display.font);
     try expectEqual(null, item);
 
-    data = Chunker.init("中文（繁體）");
+    data = Chunker.init("中文（繁體）", .bbcode);
     try expectEqualStrings("中文（繁體）", data.next(&display.font).?.text);
+    try expectEqual(null, data.next(&display.font));
+}
+
+test "bbcode" {
+    const allocator = std.testing.allocator;
+    const io = std.testing.io;
+    var display = try headless_display(allocator, io, 1024, 720, 2);
+    defer display.destroy();
+
+    var data = Chunker.init("hello [tinted]fix[/tinted] goodbye", .bbcode);
+    try expectEqualStrings("hello", data.next(&display.font).?.text);
+    try expectEqualStrings("fix", data.next(&display.font).?.text);
+    try expectEqualStrings("goodbye", data.next(&display.font).?.text);
+    try expectEqual(null, data.next(&display.font));
+
+    data = Chunker.init("hello [tinted]fix[/tinted] goodbye", .bbcode);
+    try expectEqual(.undefined, data.next(&display.font).?.style);
+    try expectEqual(.tinted,  data.next(&display.font).?.style);
+    try expectEqual(.undefined, data.next(&display.font).?.style);
     try expectEqual(null, data.next(&display.font));
 }
 
@@ -210,12 +288,12 @@ test "punctuation_filter" {
     // but it is functional for now.
 
     const text = "Letters “τε”?";
-    var chunker = Chunker.init(text);
+    var chunker = Chunker.init(text, .text);
     try expectEqualStrings("Letters", chunker.next(&display.font).?.text);
     try expectEqualStrings("“τε”?", chunker.next(&display.font).?.text);
     try expectEqual(null, chunker.next(&display.font));
 
-    chunker = Chunker.init(text);
+    chunker = Chunker.init(text, .text);
     try expectEqual(display.font.english, chunker.next(&display.font).?.font);
     try expectEqual(display.font.greek, chunker.next(&display.font).?.font);
 }
@@ -234,75 +312,75 @@ test "read_chunks" {
     try display.setDefaultFont("Roboto-Thin", .korean, .{});
     try expectEqual(4, display.fonts.items.len);
 
-    var data = Chunker.init("the fish");
+    var data = Chunker.init("the fish", .bbcode);
     try expectEqualStrings("the", data.next(&display.font).?.text);
     try expectEqualStrings("fish", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("");
+    data = Chunker.init("", .text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("τίς βλέπει");
+    data = Chunker.init("τίς βλέπει", .bbcode);
     try expectEqualStrings("τίς", data.next(&display.font).?.text);
     try expectEqualStrings("βλέπει", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("God, god.");
+    data = Chunker.init("God, god.", .text);
     try expectEqualStrings("God,", data.next(&display.font).?.text);
     try expectEqualStrings("god.", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("fish\ncat\n");
+    data = Chunker.init("fish\ncat\n", .bbcode);
     try expectEqualStrings("fish", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("cat", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("  'fish'   \n     [cat]      \n");
+    data = Chunker.init("  'fish'   \n     [cat]      \n", .text);
     try expectEqualStrings("'fish'", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("[cat]", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("fish\n\ncat");
+    data = Chunker.init("fish\n\ncat", .bbcode);
     try expectEqualStrings("fish", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("cat", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("fish\r\n\n\rcat");
+    data = Chunker.init("fish\r\n\n\rcat", .bbcode);
     try expectEqualStrings("fish", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("cat", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("\\ncat");
+    data = Chunker.init("\\ncat", .text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("cat", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("fish\\cat");
+    data = Chunker.init("fish\\cat", .text);
     try expectEqualStrings("fish\\cat", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("fish\\ncat");
+    data = Chunker.init("fish\\ncat", .bbcode);
     try expectEqualStrings("fish", data.next(&display.font).?.text);
     try expectEqualStrings("\n", data.next(&display.font).?.text);
     try expectEqualStrings("cat", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("fish 你好 한국어 ἄρτος");
+    data = Chunker.init("fish 你好 한국어 ἄρτος", .bbcode);
     try expectEqual(display.font.english, data.next(&display.font).?.font);
     try expectEqual(display.font.chinese, data.next(&display.font).?.font);
     try expectEqual(display.font.korean, data.next(&display.font).?.font);
     try expectEqual(display.font.greek, data.next(&display.font).?.font);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("fish, 你好, 한국어, ἄρτος,");
+    data = Chunker.init("fish, 你好, 한국어, ἄρτος,", .text);
     try expectEqual(display.font.english, data.next(&display.font).?.font);
     try expectEqual(display.font.chinese, data.next(&display.font).?.font);
     try expectEqual(display.font.korean, data.next(&display.font).?.font);
@@ -336,12 +414,12 @@ test "guess_fail" {
     try expectEqual(8, panel.minimumNeededHeight(500));
 
     {
-        var data = Chunker.init("fish");
+        var data = Chunker.init("fish", .text);
         try expectEqual(display.font.english, data.next(&display.font).?.font);
     }
 
     {
-        var data = Chunker.init("2");
+        var data = Chunker.init("2", .text);
         try expectEqual(display.font.english, data.next(&display.font).?.font);
     }
 }
@@ -369,3 +447,4 @@ const headless_display = engine.headless_display;
 const TextSize = engine.TextSize;
 const debug = engine.log.debug;
 const warn = engine.log.warn;
+const err = engine.log.err;

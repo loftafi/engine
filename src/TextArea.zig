@@ -115,7 +115,7 @@ pub fn setText(
 
     var cr: usize = 0;
     var paragraph: ?*Paragraph = null;
-    var data = Chunker.init(self.text);
+    var data = Chunker.init(self.text, .bbcode);
     while (data.next(&display.font)) |word| {
         if (word.isCR()) {
             cr += 1;
@@ -142,6 +142,7 @@ pub fn setText(
             .font = word.font,
             .width = width,
             .data = null,
+            .style = word.style,
         });
     }
 
@@ -206,8 +207,8 @@ pub inline fn clickable(text: *const TextArea) bool {
 
 /// Given a specific mouse `cursor` position, is the mouse over
 /// a word in this `entity`.
-pub fn findTextElementUnderCursor(self: *const TextArea, entity:*const Entity, cursor: Vector) ?*TextElement {
-    const pos:Vector = .{
+pub fn findTextElementUnderCursor(self: *const TextArea, entity: *const Entity, cursor: Vector) ?*TextElement {
+    const pos: Vector = .{
         .x = cursor.x - entity.rect.x - entity.pad.left,
         .y = cursor.y - entity.rect.y - entity.pad.top,
     };
@@ -248,12 +249,12 @@ pub inline fn draw(
         .x = entity.rect.x + entity.pad.left + scroll_offset.x,
         .y = entity.rect.y + entity.pad.top + scroll_offset.y,
     };
-    const text_colour = entity.style.text(display.theme, entity.colour);
+    const default_text_colour = entity.style.text(display.theme, entity.colour);
     for (self.paragraphs.items) |*paragraph| {
         drawTextElements(
             paragraph.elements.items,
             loc,
-            text_colour,
+            default_text_colour,
             display,
             clip,
             self.text_size,

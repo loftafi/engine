@@ -83,10 +83,11 @@ pub const Style = enum {
     failed,
     background,
     custom,
+    undefined,
 
     pub fn text(self: Style, theme: *Theme, custom: Colour) Colour {
         return switch (self) {
-            .normal => theme.text_colour,
+            .normal, .undefined => theme.text_colour,
             .faded => theme.faded_text_colour,
             .tinted => theme.tinted_text_colour,
             .emphasised => theme.emphasised_text_colour,
@@ -99,7 +100,7 @@ pub const Style = enum {
 
     pub fn panel(self: Style, theme: *Theme, custom: Colour) Colour {
         return switch (self) {
-            .normal => theme.text_colour,
+            .normal, .undefined => theme.text_colour,
             .background => theme.background_colour,
             .tinted => theme.tinted_text_colour,
             .faded => theme.faded_panel_colour,

@@ -101,11 +101,11 @@ pub inline fn draw(
         .x = entity.rect.x + entity.pad.left + scroll_offset.x,
         .y = entity.rect.y + entity.pad.top + scroll_offset.y,
     };
-    const text_colour = entity.style.text(display.theme, entity.colour);
+    const default_text_colour = entity.style.text(display.theme, entity.colour);
     drawTextElements(
         self.elements.items,
         loc,
-        text_colour,
+        default_text_colour,
         display,
         parent_clip,
         self.text_size,
@@ -307,7 +307,7 @@ pub inline fn minimumNeededHeight(
 pub fn drawTextElements(
     items: []TextElement,
     loc: Vector,
-    current_colour: engine.Colour,
+    default_text_colour: engine.Colour,
     display: *Display,
     parent_clip: ?Clip,
     text_size: TextSize,
@@ -321,11 +321,15 @@ pub fn drawTextElements(
         }
         const x_scale = pos.height / word.location.height;
 
+        const colour = if (word.style == .undefined)
+            default_text_colour
+        else
+            word.style.text(display.theme, display.theme.text_colour);
         word.font.drawText(
             display,
             word.text,
             pos.location(),
-            current_colour,
+            colour,
             text_size,
             x_scale,
         ) catch {

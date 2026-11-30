@@ -313,7 +313,7 @@ pub inline fn applyBackgroundTint(
         .button => unreachable,
         .panel => {
             switch (self.style) {
-                .normal => tint_texture(texture, display.theme.panel_colour),
+                .normal, .undefined => tint_texture(texture, display.theme.panel_colour),
                 .emphasised => tint_texture(texture, display.theme.emphasised_panel_colour),
                 .success => tint_texture(texture, display.theme.success_panel_colour),
                 .failed => tint_texture(texture, display.theme.failed_panel_colour),
@@ -331,7 +331,7 @@ pub inline fn applyBackgroundTint(
         },
         .sprite => {
             switch (self.style) {
-                .normal => tint_texture(texture, .white),
+                .normal, .undefined => tint_texture(texture, .white),
                 .emphasised => tint_texture(texture, display.theme.emphasised_panel_colour),
                 .success => tint_texture(texture, display.theme.success_panel_colour),
                 .failed => tint_texture(texture, display.theme.failed_panel_colour),
@@ -928,7 +928,7 @@ pub inline fn setText(
             label.translated = new_translated;
             if (label.translated.len > 0) {
                 // Measure each word (text element)
-                var data = Chunker.init(label.translated);
+                var data = Chunker.init(label.translated, .text);
                 while (data.next(&display.font)) |word| {
                     // Store width as a placeholder until layout function is run.
                     const width = try word.font.measureText(
@@ -941,6 +941,7 @@ pub inline fn setText(
                         .width = width,
                         .font = word.font,
                         .data = null,
+                        .style = .undefined,
                     });
                 }
             }
@@ -952,7 +953,7 @@ pub inline fn setText(
             checkbox.translated = new_translated;
             if (checkbox.translated.len > 0) {
                 self.type.checkbox.elements.clearRetainingCapacity();
-                var data = Chunker.init(self.type.checkbox.translated);
+                var data = Chunker.init(self.type.checkbox.translated, .text);
                 while (data.next(&display.font)) |text| {
                     // Store width as a placeholder until layout function is run.
                     const width = try text.font.measureText(
@@ -965,6 +966,7 @@ pub inline fn setText(
                         .width = width,
                         .font = text.font,
                         .data = null,
+                        .style = .undefined,
                     });
                 }
             }
@@ -2478,6 +2480,7 @@ pub fn select_font(fonts: []*Font, name: ?[]const u8) Error!*Font {
 pub const TextElement = struct {
     text: []const u8,
     font: *Font,
+    style: Theme.Style,
     /// Width of this word/element not including display scaling
     /// or text size scaling.
     width: f32 = 0, // TODO: Why two widths?
