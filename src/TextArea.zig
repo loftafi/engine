@@ -10,7 +10,7 @@ pub const Paragraph = struct {
 text: []const u8 = "",
 paragraphs: ArrayList(Paragraph) = .empty,
 
-line_height: f32 = 1,
+line_spacing: f32 = 0,
 text_size: TextSize = .normal,
 
 /// Keep track of when the cursor is hovering over a word.
@@ -70,9 +70,11 @@ pub inline fn format(
     self: *const TextArea,
     out: *std.Io.Writer,
 ) std.Io.Writer.Error!void {
-    if (self.paragraphs.items.len > 0) {
+    if (self.paragraphs.items.len > 0)
         _ = try out.print(" paragraphs={d}", .{self.paragraphs.items.len});
-    }
+    if (self.line_spacing != 0)
+        _ = try out.print(" line_spacing={d}", .{self.line_spacing});
+
     if (self.scrollable.scroll.x or self.scrollable.scroll.y) {
         if (self.scrollable.scroll.x)
             _ = try out.print(" scroll.x={any}", .{self.scrollable.scroll.x});
@@ -319,6 +321,12 @@ pub inline fn layout(
         .height = entity.pad.top + entity.pad.bottom,
     };
 
+    const line_spacing = switch(entity.type) {
+        .text_area => |*t| t.line_spacing,
+        .label => |*t| t.line_spacing,
+        else => 0,
+    };
+
     const text_height = entity.type.text_area.text_size;
     const default_font = entity.type.text_area.paragraphs.items[0].elements.items[0].font;
     const word_spacing = default_font.space_width;
@@ -328,7 +336,7 @@ pub inline fn layout(
     const inner_width = clamp(minimum_width, parent_inner_width, maximum_width);
 
     trace("do text layout with width: {d}", .{inner_width});
-    var box: BoxLayout = .init(inner_width, word_spacing, 0);
+    var box: BoxLayout = .init(inner_width, word_spacing, line_spacing);
 
     for (entity.type.text_area.paragraphs.items, 0..) |paragraph, count| {
         const children = paragraph.elements.items;

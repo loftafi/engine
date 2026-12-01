@@ -58,7 +58,7 @@ pub const Tag = enum(u8) {
     background_colour,
     text,
     size,
-    line_height,
+    line_spacing,
     text_size,
     placeholder_text,
     max_length,

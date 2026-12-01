@@ -212,7 +212,7 @@ pub fn readAttributes(
             .velocity => readClipAttribute(token, &entity.pad, font_size),
             .flip => readFlipAttribute(token, entity),
             .text_size => readTextSizeAttribute(token, entity),
-            .line_height => readLineHeightAttribute(token, entity, font_size),
+            .line_spacing => readLineSpacingAttribute(token, entity, font_size),
             .weight => readWeightAttribute(token, entity),
             .count => readCountAttribute(token, entity),
             .progress => readProgressAttribute(token, entity),
@@ -714,15 +714,15 @@ pub fn readSpacingAttribute(token: *Token, entity: *Entity, font_size: f32) Erro
     spacing.* = @ceil(try readFloatValue(token, font_size));
 }
 
-pub fn readLineHeightAttribute(token: *Token, entity: *Entity, font_size: f32) Error!void {
-    const line_height = switch (entity.type) {
-        .label => &entity.type.label.line_height,
-        .text_area => &entity.type.text_area.line_height,
-        .checkbox => &entity.type.checkbox.line_height,
+pub fn readLineSpacingAttribute(token: *Token, entity: *Entity, font_size: f32) Error!void {
+    const line_spacing = switch (entity.type) {
+        .label => &entity.type.label.line_spacing,
+        .text_area => &entity.type.text_area.line_spacing,
+        .checkbox => &entity.type.checkbox.line_spacing,
         else => return error.UnexpectedToken,
     };
-    //err("reading line_height attribute vaue {t}='{s}'", .{ token.tag, token.slice() });
-    line_height.* = @ceil(try readFloatValue(token, font_size));
+    //err("reading line_spacing attribute vaue {t}='{s}'", .{ token.tag, token.slice() });
+    line_spacing.* = @ceil(try readFloatValue(token, font_size));
 }
 
 pub fn readWeightAttribute(token: *Token, entity: *Entity) Error!void {
@@ -2005,26 +2005,26 @@ test "sprite" {
     try expectEqual(.fit, entity.type.sprite.scale);
 }
 
-test "line_height" {
-    var token = try Token.init("line_height 2");
-    var entity: Entity = .{ .type = .{ .label = .{ .line_height = 0 } } };
-    try readLineHeightAttribute(&token, &entity, 22);
-    try expectEqual(2, entity.type.label.line_height);
+test "line_spacing" {
+    var token = try Token.init("line_spacing 2");
+    var entity: Entity = .{ .type = .{ .label = .{ .line_spacing = 0 } } };
+    try readLineSpacingAttribute(&token, &entity, 22);
+    try expectEqual(2, entity.type.label.line_spacing);
     try expectEqual(.eof, token.tag);
 
-    token = try Token.init("line_height 3.1");
-    try readLineHeightAttribute(&token, &entity, 22);
-    try expectEqual(@ceil(3.1), entity.type.label.line_height);
+    token = try Token.init("line_spacing 3.1");
+    try readLineSpacingAttribute(&token, &entity, 22);
+    try expectEqual(@ceil(3.1), entity.type.label.line_spacing);
     try expectEqual(.eof, token.tag);
 
-    token = try Token.init("line_height 2.5em");
-    try readLineHeightAttribute(&token, &entity, 22);
-    try expectEqual(22 * 2.5, entity.type.label.line_height);
+    token = try Token.init("line_spacing 2.5em");
+    try readLineSpacingAttribute(&token, &entity, 22);
+    try expectEqual(22 * 2.5, entity.type.label.line_spacing);
     try expectEqual(.eof, token.tag);
 
-    token = try Token.init("line_height 1.5 em");
-    try readLineHeightAttribute(&token, &entity, 22);
-    try expectEqual(22 * 1.5, entity.type.label.line_height);
+    token = try Token.init("line_spacing 1.5 em");
+    try readLineSpacingAttribute(&token, &entity, 22);
+    try expectEqual(22 * 1.5, entity.type.label.line_spacing);
     try expectEqual(.eof, token.tag);
 }
 
@@ -2219,7 +2219,7 @@ test "button" {
 test "label" {
     var te: TestHandler = .{};
     const entity = try readEntity(std.testing.allocator,
-        \\label name "coffee" line_height 9.2
+        \\label name "coffee" line_spacing 9.2
         \\minimum 33 44
         \\style emphasised text_size heading
     , TestHandler, &te, TextSize.pixels) orelse unreachable;
@@ -2227,7 +2227,7 @@ test "label" {
 
     try expectEqual(33, entity.minimum.width);
     try expectEqual(44, entity.minimum.height);
-    try expectEqual(@ceil(9.2), entity.type.label.line_height);
+    try expectEqual(@ceil(9.2), entity.type.label.line_spacing);
     try expectEqualStrings("coffee", entity.name);
     try expectEqual(.heading, entity.type.label.text_size);
     try expectEqual(.emphasised, entity.style);
@@ -2248,14 +2248,14 @@ test "checkbox" {
         \\checkbox name "coffee"
         \\minimum width=12.34 height=120
         \\style tinted text_size heading
-        \\line_height 1.2em on "on" off "off"
+        \\line_spacing 1.2em on "on" off "off"
         \\layout y=shrinks x=fixed
         \\checkbox_size 25 26
         \\on_change "on_click"
     , TestHandler, &te, TextSize.pixels) orelse unreachable;
     defer std.testing.allocator.destroy(entity);
 
-    try expectEqual(@ceil(TextSize.pixels * 1.2), entity.type.checkbox.line_height);
+    try expectEqual(@ceil(TextSize.pixels * 1.2), entity.type.checkbox.line_spacing);
     try expectEqual(12.34, entity.minimum.width);
     try expectEqual(120, entity.minimum.height);
     try expectEqualStrings("coffee", entity.name);

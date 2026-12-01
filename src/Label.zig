@@ -5,7 +5,7 @@ font_name: ?[]const u8 = null,
 text: []const u8 = "",
 translated: []const u8 = "",
 elements: ArrayList(TextElement) = .empty,
-line_height: f32 = 1,
+line_spacing: f32 = 0,
 text_size: TextSize = .normal,
 
 // Handle User triggered events. Keyboard, Mouse, Game controller
@@ -56,6 +56,8 @@ pub inline fn format(
         _ = try out.write(" text=");
         _ = try out.write(self.text);
     }
+    if (self.line_spacing != 0)
+        _ = try out.print(" line_spacing={d}", .{self.line_spacing});
     if (self.elements.items.len > 0) {
         _ = try out.print(" tokens={d}", .{self.elements.items.len});
     }
@@ -325,14 +327,13 @@ pub fn drawTextElements(
             default_text_colour
         else
             word.style.text(display.theme, display.theme.text_colour);
-        word.font.drawText(
-            display,
-            word.text,
-            pos.location(),
-            colour,
-            text_size,
-            x_scale,
-        ) catch {
+
+        const point = if (word.attribute.superscript)
+            pos.location().move(0, @round(text_size.size() * -0.2))
+        else
+            pos.location();
+
+        word.font.drawText(display, word.text, point, colour, text_size, x_scale) catch {
             // OutOfMemory should never occur, unless the developer has forgotten
             // to measureText(...);
         };
