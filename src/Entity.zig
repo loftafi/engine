@@ -2519,14 +2519,14 @@ pub const Vector = struct {
 
     /// Add the x and y value from the `other` vector to this vector.
     pub fn add(self: Vector, other: Vector) Vector {
-        return Vector{
+        return .{
             .x = self.x + other.x,
             .y = self.y + other.y,
         };
     }
 
     pub fn move(self: Vector, x: f32, y: f32) Vector {
-        return Vector{
+        return .{
             .x = self.x + x,
             .y = self.y + y,
         };
@@ -2534,7 +2534,7 @@ pub const Vector = struct {
 
     /// Subtract the x and y value from the `other` vector to this vector.
     pub fn minus(self: Vector, other: Vector) Vector {
-        return Vector{
+        return .{
             .x = self.x - other.x,
             .y = self.y - other.y,
         };
@@ -2542,7 +2542,7 @@ pub const Vector = struct {
 
     /// Multiply the x and y value from the `other` vector to this vector.
     pub fn multiply(self: Vector, value: f32) Vector {
-        return Vector{
+        return .{
             .x = self.x * value,
             .y = self.y * value,
         };
