@@ -209,10 +209,12 @@ pub inline fn clickable(text: *const TextArea) bool {
 /// Given a specific mouse `cursor` position, is the mouse over
 /// a word in this `entity`.
 pub fn findTextElementUnderCursor(self: *const TextArea, entity: *const Entity, cursor: Vector) ?*TextElement {
-    const pos: Vector = .{
+    var pos:Vector = .{
         .x = cursor.x - entity.rect.x - entity.pad.left,
         .y = cursor.y - entity.rect.y - entity.pad.top,
     };
+    pos = pos.minus(entity.offset);
+
     for (self.paragraphs.items) |paragraph| {
         for (paragraph.elements.items) |*element| {
             if (element.location.containsPoint(pos)) {
