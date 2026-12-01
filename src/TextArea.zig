@@ -143,6 +143,7 @@ pub fn setText(
             .width = width,
             .data = null,
             .style = word.style,
+            .attribute = word.attribute,
         });
     }
 
