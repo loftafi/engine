@@ -126,7 +126,7 @@ pub fn next(
                 warn("unknown tag = {s} in_tag={any}", .{ self.data[0 .. end + 1], in_tag });
                 in_tag = false;
                 const value = self.data[0 .. end + 1];
-                self.data = self.data[end + 1..];
+                self.data = self.data[end + 1 ..];
                 return .{
                     .text = value,
                     .width = 0,
@@ -321,9 +321,10 @@ test "bbcode" {
     try expectEqual(false, data.next(&display.font).?.attribute.superscript); // cat
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init(" [sup][tinted]fix[/tinted][/sup] cat", .bbcode);
-    try expectEqual(true, data.next(&display.font).?.attribute.superscript); // goodbye
-    try expectEqual(false, data.next(&display.font).?.attribute.superscript); // goodbye
+    data = Chunker.init("live [sup][tinted]fix[/tinted][/sup] cat", .bbcode);
+    try expectEqual(false, data.next(&display.font).?.attribute.superscript); // live
+    try expectEqual(true, data.next(&display.font).?.attribute.superscript); // fix
+    try expectEqual(false, data.next(&display.font).?.attribute.superscript); // cat
     try expectEqual(null, data.next(&display.font));
 
     data = Chunker.init("a [sup][tinted]1[/tinted][/sup] cat", .bbcode);
