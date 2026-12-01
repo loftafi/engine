@@ -5,6 +5,7 @@ pub const Chunker = @This();
 data: []const u8 = "",
 form: Form = .text,
 style: engine.Theme.Style = .undefined,
+attribute: TextElement.Attributes = .none,
 
 pub const Form = enum { text, bbcode };
 
@@ -17,6 +18,7 @@ pub fn init(
         .data = data,
         .form = form,
         .style = .undefined,
+        .attribute = .none,
     };
 }
 
@@ -48,6 +50,7 @@ pub fn next(
                 .font = font.default,
                 .data = null,
                 .style = .undefined,
+                .attribute = .none,
             };
         }
         if (!is_whitespace(self.data[0])) {
@@ -68,29 +71,69 @@ pub fn next(
     while (self.data.len > end) {
         const c = self.data[end];
         if (c == ']' and in_tag) {
-            if (std.ascii.eqlIgnoreCase(self.data[1 .. end], "tinted")) {
+            err("check tag {q} {any}", .{ self.data[1..end], self.attribute });
+            if (std.ascii.eqlIgnoreCase(self.data[1..end], "tinted")) {
                 self.style = .tinted;
-                end += 1;
-                self.data.ptr += end;
-                self.data.len -= end;
+                self.data = self.data[end + 1 ..];
                 in_tag = false;
                 return self.next(font);
-            } else if (std.ascii.eqlIgnoreCase(self.data[1 .. end], "/tinted")) {
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "/tinted")) {
                 self.style = .undefined;
-                end += 1;
-                self.data.ptr += end;
-                self.data.len -= end;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "sup")) {
+                self.attribute.superscript = true;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "/sup")) {
+                self.attribute.superscript = false;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "u")) {
+                self.attribute.underline = true;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "/u")) {
+                self.attribute.underline = false;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "i")) {
+                self.attribute.italic = true;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "/i")) {
+                self.attribute.italic = false;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "b")) {
+                self.attribute.bold = true;
+                self.data = self.data[end + 1 ..];
+                in_tag = false;
+                return self.next(font);
+            } else if (std.ascii.eqlIgnoreCase(self.data[1..end], "/b")) {
+                self.attribute.bold = false;
+                self.data = self.data[end + 1 ..];
                 in_tag = false;
                 return self.next(font);
             } else {
                 warn("unknown tag = {s} in_tag={any}", .{ self.data[0 .. end + 1], in_tag });
                 in_tag = false;
+                const value = self.data[0 .. end + 1];
+                self.data = self.data[end + 1..];
                 return .{
-                    .text = self.data[0..end + 1],
+                    .text = value,
                     .width = 0,
                     .font = font.default,
                     .data = null,
                     .style = self.style,
+                    .attribute = self.attribute,
                 };
             }
         }
@@ -104,6 +147,7 @@ pub fn next(
                     .font = font.default,
                     .data = null,
                     .style = self.style,
+                    .attribute = self.attribute,
                 };
             }
             break;
@@ -112,16 +156,16 @@ pub fn next(
         end += 1;
     }
 
-    const token = self.data[0..end];
-    self.data.ptr += end;
-    self.data.len -= end;
+    const value = self.data[0..end];
+    self.data = self.data[end..];
 
     return .{
-        .text = token,
-        .font = guess_language(token, font),
+        .text = value,
+        .font = guess_language(value, font),
         .width = 0,
         .data = null,
         .style = self.style,
+        .attribute = self.attribute,
     };
 }
 
@@ -263,16 +307,37 @@ test "bbcode" {
     var display = try headless_display(allocator, io, 1024, 720, 2);
     defer display.destroy();
 
-    var data = Chunker.init("hello [tinted]fix[/tinted] goodbye", .bbcode);
+    var data = Chunker.init("hello [tinted]fix[/tinted] [sup]goodbye[/sup]", .bbcode);
     try expectEqualStrings("hello", data.next(&display.font).?.text);
     try expectEqualStrings("fix", data.next(&display.font).?.text);
     try expectEqualStrings("goodbye", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 
-    data = Chunker.init("hello [tinted]fix[/tinted] goodbye", .bbcode);
+    data = Chunker.init("hello [tinted]fix[/tinted] [sup]goodbye hi[/sup] cat", .bbcode);
+    try expectEqual(.undefined, data.next(&display.font).?.style); // hello
+    try expectEqual(.tinted, data.next(&display.font).?.style); // fix
+    try expectEqual(true, data.next(&display.font).?.attribute.superscript); // goodbye
+    try expectEqual(true, data.next(&display.font).?.attribute.superscript); // hi
+    try expectEqual(false, data.next(&display.font).?.attribute.superscript); // cat
+    try expectEqual(null, data.next(&display.font));
+
+    data = Chunker.init(" [sup][tinted]fix[/tinted][/sup] cat", .bbcode);
+    try expectEqual(true, data.next(&display.font).?.attribute.superscript); // goodbye
+    try expectEqual(false, data.next(&display.font).?.attribute.superscript); // goodbye
+    try expectEqual(null, data.next(&display.font));
+
+    data = Chunker.init("a [sup][tinted]1[/tinted][/sup] cat", .bbcode);
     try expectEqual(.undefined, data.next(&display.font).?.style);
-    try expectEqual(.tinted,  data.next(&display.font).?.style);
+    try expectEqual(.tinted, data.next(&display.font).?.style);
     try expectEqual(.undefined, data.next(&display.font).?.style);
+    try expectEqual(null, data.next(&display.font));
+
+    data = Chunker.init("a [unknown]1[/unknown] cat", .bbcode);
+    try expectEqualStrings("a", data.next(&display.font).?.text);
+    try expectEqualStrings("[unknown]", data.next(&display.font).?.text);
+    try expectEqualStrings("1", data.next(&display.font).?.text);
+    try expectEqualStrings("[/unknown]", data.next(&display.font).?.text);
+    try expectEqualStrings("cat", data.next(&display.font).?.text);
     try expectEqual(null, data.next(&display.font));
 }
 

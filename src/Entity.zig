@@ -2481,6 +2481,7 @@ pub const TextElement = struct {
     text: []const u8,
     font: *Font,
     style: Theme.Style,
+    attribute: Attributes = .none,
     /// Width of this word/element not including display scaling
     /// or text size scaling.
     width: f32 = 0, // TODO: Why two widths?
@@ -2490,6 +2491,20 @@ pub const TextElement = struct {
     pub fn isCR(self: *const TextElement) bool {
         return self.text.len == 1 and self.text[0] == '\n';
     }
+
+    pub const Attributes = packed struct(u4) {
+        superscript: bool,
+        underline: bool,
+        bold: bool,
+        italic: bool,
+
+        pub const none = Attributes{
+            .superscript = false,
+            .underline = false,
+            .bold = false,
+            .italic = false,
+        };
+    };
 };
 
 /// A vector may represent a position or distance in 2D space.
