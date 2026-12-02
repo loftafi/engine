@@ -1,16 +1,19 @@
 /// Sample configuration settings that areonly intended
 /// for use by the test case code.
-pub const test_config = Config{
-    .app_name = "test",
-    .app_version = "test",
-    .app_id = "test",
-    .bundles = &[_]engine.BundleInfo{
-        .{ .folder = "./test/repo" },
-    },
-    .resource_filter = null,
-    .translation_filename = "test translation",
-    .full_screen = false,
-};
+pub fn getTestConfig(io: std.Io) std.Io.Dir.OpenError!Config {
+    const repo = @import("test_options").repo;
+    return .{
+        .app_name = "test",
+        .app_version = "test",
+        .app_id = "test",
+        .bundles = &[_]engine.BundleInfo{
+            .{ .folder = try std.Io.Dir.cwd().openDir(io, repo, .{}) },
+        },
+        .resource_filter = null,
+        .translation_filename = "test translation",
+        .full_screen = false,
+    };
+}
 
 /// Sample configuration settings that areonly intended
 /// for use by the test case code.
@@ -24,7 +27,7 @@ pub fn headless_display(
     height: f32,
     display_scale: f32,
 ) !*Display {
-    var display = try Display.create(allocator, io, test_config);
+    var display = try Display.create(allocator, io, try getTestConfig(io));
 
     display.display_scale = display_scale;
     display.user_scale = 1;

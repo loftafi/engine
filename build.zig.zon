@@ -9,8 +9,8 @@
             .hash = "translator-0.7.0-cfHZxqBQAAAZEkY-c_oVWBPcxdyVKS5yEu9TFiAaH-78",
         },
         .resources = .{
-            .url = "git+https://github.com/loftafi/resources?ref=4.2.0#f9434ffb574115898868313b2d0d8684f27ed62e",
-            .hash = "resources-4.2.0-J0GwI3ihzABEWasDNsRRK4dqDqrg4E5o63KnVYXhrXXl",
+            .url = "git+https://github.com/loftafi/resources?ref=4.3.0#d14ea49bdfc279f0571f5616aa6123380961ffbd",
+            .hash = "resources-4.3.0-J0GwIzGgzAAdN35ChFjib-_SgqZUvAtVEF8jdICGjsRt",
         },
         .sdl = .{
             // Required by the android template if `zig build android` is requested.

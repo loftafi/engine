@@ -2085,7 +2085,7 @@ test "panel" {
     try expectEqual(true, entity.type.panel.scrollable.scroll.y);
     try expectEqual(TextSize.pixels * 0.5, entity.pad.right);
     try expectEqualStrings("coffee", entity.name);
-    try expectEqualStrings("./test/repo/white.png", entity.texture.?.resource.filename orelse ""); // "cat"
+    try expectEqualStrings("white.png", entity.texture.?.resource.filename orelse ""); // "cat"
     try expectEqualStrings("bh", entity.background.image_name.?);
     try expect(entity.background.image != null);
     try expectEqual(.horizontal, entity.type.panel.direction);

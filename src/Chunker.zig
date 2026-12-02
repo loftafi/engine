@@ -368,7 +368,7 @@ test "read_chunks" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
 
-    var display = try Display.create(allocator, io, test_config);
+    var display = try Display.create(allocator, io, try getTestConfig(io));
     defer display.destroy();
     try display.setDefaultFont("Roboto-Light", .unknown, .{});
     try expectEqual(1, display.fonts.items.len);
@@ -458,7 +458,7 @@ test "guess_fail" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
 
-    var display = try Display.create(allocator, io, test_config);
+    var display = try Display.create(allocator, io, try getTestConfig(io));
     defer display.destroy();
     try display.setDefaultFont("Roboto-Black", .unknown, .{});
     try expectEqual(1, display.fonts.items.len);
@@ -507,7 +507,7 @@ const TextElement = @import("Entity.zig").TextElement;
 const engine = @import("engine.zig");
 const Display = engine.Display;
 const Font = engine.Font;
-const test_config = engine.test_config;
+const getTestConfig = engine.getTestConfig;
 const headless_display = engine.headless_display;
 
 const TextSize = engine.TextSize;

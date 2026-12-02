@@ -3538,7 +3538,7 @@ test "init catch" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
     // The display takes ownership of the resources object
-    var display = try Display.create(allocator, io, test_config);
+    var display = try Display.create(allocator, io, try getTestConfig(io));
     defer display.destroy();
 }
 
@@ -3799,7 +3799,7 @@ test "test_init" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
 
-    var display: *Display = try .create(allocator, io, test_config);
+    var display: *Display = try .create(allocator, io, try getTestConfig(io));
     defer display.destroy();
 
     var panel = try display.addPanel(.{
@@ -3908,7 +3908,7 @@ const warn = log.warn;
 const info = log.info;
 const notice = log.notice;
 
-const test_config = engine.test_config;
+const getTestConfig = engine.getTestConfig;
 const headless_display = engine.headless_display;
 const Token = @import("Token.zig");
 const EntityParser = @import("EntityParser.zig");

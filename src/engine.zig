@@ -78,7 +78,7 @@ pub const BundleInfo = struct {
     // Name of the bundle file when using a release mode packaged bundle.
     filename: ?[]const u8 = null,
     // Name of the resource folder (pre-bundling) when in development mode.
-    folder: ?[]const u8 = null,
+    folder: ?std.Io.Dir = null,
 
     pub fn format(self: *const BundleInfo, out: *std.Io.Writer) std.Io.Writer.Error!void {
         if (self.filename != null and self.filename.?.len > 0) {
@@ -164,7 +164,7 @@ test "init catch" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
     // The display takes ownership of the resources object
-    var display = try Display.create(allocator, io, test_config);
+    var display = try Display.create(allocator, io, try getTestConfig(io));
     defer display.destroy();
 }
 
@@ -349,7 +349,7 @@ test "test_init" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;
 
-    var display: *Display = try .create(allocator, io, test_config);
+    var display: *Display = try .create(allocator, io, try getTestConfig(io));
     defer display.destroy();
 
     var panel = try display.addPanel(.{
@@ -458,7 +458,7 @@ pub const License = @import("License.zig");
 pub const jni = if (builtin.abi.isAndroid()) @import("jni") else void;
 pub const objc = if (builtin.os.tag == .ios or builtin.os.tag == .macos) @import("objc") else void;
 
-pub const test_config = @import("test_config.zig").test_config;
+pub const getTestConfig = @import("test_config.zig").getTestConfig;
 pub const headless_display = @import("test_config.zig").headless_display;
 pub const resources_sdl = @import("resources_sdl.zig");
 pub const initResourcesSdl = resources_sdl.initResourcesSdl;

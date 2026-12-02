@@ -39,6 +39,10 @@ pub fn build(b: *std.Build) !void {
     const sdl_module = try define_sdl_module(b, &target, &optimize, libc_file);
     const mixer_module = try define_mixer_module(b, &target, &optimize, libc_file);
 
+    const test_options = b.addOptions();
+    test_options.addOptionPathDirectory("test_folder", b.path("test/"));
+    test_options.addOptionPathDirectory("repo", b.path("test/repo/"));
+
     const lib_mod = b.addModule("engine", .{
         .root_source_file = b.path("src/engine.zig"),
         .target = target,
@@ -51,6 +55,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "mixer", .module = mixer_module },
             .{ .name = "translator", .module = translator_module },
             .{ .name = "TrueType", .module = truetype_module },
+            .{ .name = "test_options", .module = test_options.createModule() },
         },
     });
     for (platforms.getSystemPaths(b, &target)) |path| lib_mod.addSystemIncludePath(path);

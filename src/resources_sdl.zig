@@ -15,19 +15,17 @@ pub fn initResourcesSdl(
     std.Io.File.StatError || std.Io.File.OpenError)!void {
     const start = std.Io.Timestamp.now(io, .real).toMilliseconds();
 
-    if (bundle_info.folder) |folder| {
-        if (folder.len > 0) {
-            if (bundle.loadDirectory(gpa, io, folder, config.resource_filter)) |loaded| {
-                if (loaded) {
-                    const end = std.Io.Timestamp.now(io, .real).toMilliseconds();
-                    info("initResourcesSdl() Dev Resource folder loaded from '{s}' in {d}ms.", .{ folder, end - start });
-                    return;
-                } else {
-                    err("No resources loaded into bundle from {s}", .{folder});
-                }
-            } else |e| {
-                err("initResourcesSdl() error loading repo from '{s}'. {any}", .{ folder, e });
+    if (bundle_info.folder) |*folder| {
+        if (bundle.loadDirectory(gpa, io, folder, "", config.resource_filter)) |loaded| {
+            if (loaded) {
+                const end = std.Io.Timestamp.now(io, .real).toMilliseconds();
+                info("initResourcesSdl() Dev Resource folder loaded from '{any}' in {d}ms.", .{ folder, end - start });
+                return;
+            } else {
+                err("No resources loaded into bundle from {any}", .{folder});
             }
+        } else |e| {
+            err("initResourcesSdl() error loading repo from '{any}'. {any}", .{ folder, e });
         }
     }
 
@@ -582,7 +580,7 @@ pub const TraceLoad = struct {
         self.alloc = std.Io.Timestamp.now(self.io, .real).toMilliseconds();
     }
 
-    pub fn log(self:*TraceLoad, offset:usize) void {
+    pub fn log(self: *TraceLoad, offset: usize) void {
         const read = std.Io.Timestamp.now(self.io, .real).toMilliseconds();
         trace("readBundle open={d}ms seek={d}ms alloc={d}ms read={d}ms (offset={d})", .{
             self.open - self.start,
@@ -606,6 +604,7 @@ test "load_save_preferences" {
     const filename = "test_settings.cfg";
     const data = "file\ndata\nWould you like a cup of tea?";
 
+    const test_config = try getTestConfig(io);
     try deletePreferenceData(gpa, &test_config, filename);
     const none = try loadPreferenceData(gpa, &test_config, filename);
     try expectEqual(null, none);
@@ -655,4 +654,4 @@ const Resources = resources.Resources;
 const Resource = resources.Resource;
 const Type = resources.Type;
 
-const test_config = engine.test_config;
+const getTestConfig = engine.getTestConfig;
