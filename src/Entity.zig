@@ -792,7 +792,7 @@ pub inline fn setTextSize(
 
             label.elements.clearRetainingCapacity();
             if (label.translated.len > 0) {
-                var data = Chunker.init(label.translated);
+                var data = Chunker.init(label.translated, .text);
                 while (data.next(&display.font)) |word| {
                     // Store width as a placeholder until layout function is run.
                     const width = try word.font.measureText(
@@ -805,6 +805,8 @@ pub inline fn setTextSize(
                         .width = width,
                         .font = word.font,
                         .data = null,
+                        .style = word.style,
+                        .attribute = word.attribute,
                     });
                 }
                 display.need_relayout = true;
@@ -817,7 +819,7 @@ pub inline fn setTextSize(
             checkbox.elements.clearRetainingCapacity();
             if (checkbox.translated.len > 0) {
                 self.type.checkbox.elements.clearRetainingCapacity();
-                var data = Chunker.init(self.type.checkbox.translated);
+                var data = Chunker.init(self.type.checkbox.translated, .text);
                 while (data.next(&display.font)) |text| {
                     // Store width as a placeholder until layout function is run.
                     const width = try text.font.measureText(
@@ -830,6 +832,8 @@ pub inline fn setTextSize(
                         .width = width,
                         .font = text.font,
                         .data = null,
+                        .style = text.style,
+                        .attribute = text.attribute,
                     });
                 }
                 display.need_relayout = true;

@@ -994,7 +994,10 @@ pub fn setDefaultFont(
     lang: praxis.Lang,
     config: Font.Config,
 ) Error!void {
-    const font_info = try self.loadFontResource(name, config);
+    const font_info = self.loadFontResource(name, config) catch |e| {
+        err("Failed to find font resource: {q}", .{name});
+        return e;
+    };
     try self.required_resource.put(self.allocator, font_info.resource.uid, font_info.resource);
     defer removeFontFromList(self.allocator, &self.fonts, font_info);
 
@@ -1061,7 +1064,7 @@ pub fn loadFontResource(
             return font.clone();
     }
 
-    const resource = try self.resources.lookupRandom(name, .font) orelse return error.ResourceNotFound;
+    const resource = try self.resources.lookupNewest(name, .font) orelse return error.ResourceNotFound;
     const font_buffer = try loadResourceSdl(self.allocator, self.io, &self.resources, resource);
 
     const font = try Font.create(

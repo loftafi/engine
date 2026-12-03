@@ -83,8 +83,8 @@ pub const BundleInfo = struct {
     pub fn format(self: *const BundleInfo, out: *std.Io.Writer) std.Io.Writer.Error!void {
         if (self.filename != null and self.filename.?.len > 0) {
             _ = try out.write(self.filename.?);
-        } else if (self.folder != null and self.folder.?.len > 0) {
-            _ = try out.write(self.folder.?);
+        } else if (self.folder != null) {
+            _ = try out.writeAll("by_folder");
         } else {
             _ = try out.write("null");
         }
