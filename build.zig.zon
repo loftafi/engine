@@ -1,16 +1,16 @@
 .{
     .name = .engine,
-    .version = "0.66.3",
+    .version = "0.66.4",
     .fingerprint = 0xe8a81a8d0aa558d5,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .translator = .{
-            .url = "git+https://github.com/loftafi/translator?ref=0.7.0#bbc6661fa3ef3eb55adc936cdb5a59326eb4f644",
-            .hash = "translator-0.7.0-cfHZxqBQAAAZEkY-c_oVWBPcxdyVKS5yEu9TFiAaH-78",
+            .url = "git+https://github.com/loftafi/translator?ref=0.8.0#61e694714d0cdcfe2f169c3878fb8e38176f3e78",
+            .hash = "translator-0.8.0-cfHZxqBQAABlCtRQReooJttHGBtoEJU5HXYD42oJgE-b",
         },
         .resources = .{
-            .url = "git+https://github.com/loftafi/resources?ref=4.3.0#d14ea49bdfc279f0571f5616aa6123380961ffbd",
-            .hash = "resources-4.3.0-J0GwIzGgzAAdN35ChFjib-_SgqZUvAtVEF8jdICGjsRt",
+            .url = "git+https://github.com/loftafi/resources?ref=4.3.2#c5dc179242e1db224109283ce2593e07ebcb529c",
+            .hash = "resources-4.3.2-J0GwIxGjzABxg28Dt3gt7OdOrZQZHfw1H_dB6IHTLbN9",
         },
         .sdl = .{
             // Required by the android template if `zig build android` is requested.
