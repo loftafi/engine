@@ -71,7 +71,6 @@ pub fn next(
     while (self.data.len > end) {
         const c = self.data[end];
         if (c == ']' and in_tag) {
-            err("check tag {q} {any}", .{ self.data[1..end], self.attribute });
             if (std.ascii.eqlIgnoreCase(self.data[1..end], "tinted")) {
                 self.style = .tinted;
                 self.data = self.data[end + 1 ..];
