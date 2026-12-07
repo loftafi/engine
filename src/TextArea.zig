@@ -380,7 +380,7 @@ pub inline fn layout(
         .fixed => @max(0, entity.rect.width - (entity.pad.left - entity.pad.right)),
     };
 
-    debug("finalize final.width={d} requested_min={d} [{t}] chosen_min={d}. Do align {s}={t}", .{
+    trace("finalize final.width={d} requested_min={d} [{t}] chosen_min={d}. Do align {s}={t}", .{
         @ceil(box.final.width),
         minimum_without_padding,
         entity.layout.x,
