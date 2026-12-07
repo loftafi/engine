@@ -301,6 +301,30 @@ test "detect_chinese" {
     try expectEqual(null, data.next(&display.font));
 }
 
+test "ending_check" {
+    const allocator = std.testing.allocator;
+    const io = std.testing.io;
+    var display = try headless_display(allocator, io, 1024, 720, 2);
+    defer display.destroy();
+
+    var data = Chunker.init("Mark 5", .text);
+    try expectEqualStrings("Mark", data.next(&display.font).?.text);
+    try expectEqualStrings("5", data.next(&display.font).?.text);
+    try expectEqual(null, data.next(&display.font));
+
+    data = Chunker.init("Mark 5\n", .text);
+    try expectEqualStrings("Mark", data.next(&display.font).?.text);
+    try expectEqualStrings("5", data.next(&display.font).?.text);
+    try expectEqualStrings("\n", data.next(&display.font).?.text);
+    try expectEqual(null, data.next(&display.font));
+
+    data = Chunker.init("Mark 5\n", .text);
+    try expectEqual(false, data.next(&display.font).?.isCR());
+    try expectEqual(false, data.next(&display.font).?.isCR());
+    try expectEqual(true, data.next(&display.font).?.isCR());
+    try expectEqual(null, data.next(&display.font));
+}
+
 test "bbcode" {
     const allocator = std.testing.allocator;
     const io = std.testing.io;

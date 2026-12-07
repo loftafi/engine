@@ -866,6 +866,11 @@ pub inline fn setTextSize(
 /// each word is regenerated if the text was changed. The memory
 /// behind the `new_text` must remain valid while the entity exists
 /// and is displaying this string.
+///
+/// WARNING: If this label already has text, the pointer to the current
+/// text must still be valid before calling setText(). The previous
+/// memory block is compared with the new text block to detect if
+/// a text change has occurred.
 pub inline fn setText(
     self: *Entity,
     display: *Display,
