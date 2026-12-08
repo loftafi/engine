@@ -514,12 +514,16 @@ pub inline fn setAlign(self: *Entity, x: LayoutAlign, y: LayoutAlign) void {
 /// Show or hide this entity. If the visibliity is changed a relayout
 /// will be triggerd, and the `on_visibility` callback will be triggered
 /// if a callback is specified.
-pub inline fn setVisibility(self: *Entity, display: *Display, visible: Visibility) Allocator.Error!void {
+pub inline fn setVisibility(
+    self: *Entity,
+    display: *Display,
+    visible: Visibility,
+) Allocator.Error!void {
     if (self.visible == visible) return;
     self.visible = visible;
     display.need_relayout = true;
 
-    // If a selected item becomes not-visible. It cant stay selected.
+    // If a selected item becomes not-visible. It can't stay selected.
     if (visible != .visible) {
         if (display.selected) |s| {
             if (s == self)
@@ -545,6 +549,7 @@ pub inline fn setVisibility(self: *Entity, display: *Display, visible: Visibilit
         self.type.panel.layout(display, self)
     else if (self.type == .text_area and visible == .visible) {
         if (display.findParent(self)) |parent| {
+            parent.recalculateChildWeights();
             const size = TextArea.layout(self, parent.inner_width());
             self.type.text_area.scrollable.size.width = size.width;
             self.type.text_area.scrollable.size.height = size.height;
@@ -1128,15 +1133,29 @@ pub inline fn recalculateChildWeights(self: *Entity) void {
     std.debug.assert(self.type == .panel);
     const direction = self.type.panel.direction;
 
+    // Find the total weight
     var total: usize = 0;
+    var count: usize = 0;
     for (self.type.panel.children.items) |child| {
-        if (direction == .horizontal and child.layout.x == .grows)
-            total += child.layout.weight
-        else if (direction == .vertical and child.layout.y == .grows)
-            total += child.layout.weight;
         child.layout.weight_percent = 0;
+        if (child.visible == .hidden) continue;
+        if (direction == .horizontal and child.layout.x == .grows) {
+            total += child.layout.weight;
+            count += 1;
+        } else if (direction == .vertical and child.layout.y == .grows) {
+            total += child.layout.weight;
+            count += 1;
+        }
     }
+
+    //trace("recalculating child weights total_weight={d} entities={d}", .{
+    //    total,
+    //    count,
+    //});
+
+    // Apply the weight percentages
     for (self.type.panel.children.items) |child| {
+        if (child.visible == .hidden) continue;
         if (direction == .horizontal and child.layout.x == .grows)
             child.layout.weight_percent = floatFromIntDiv(child.layout.weight, total)
         else if (direction == .vertical and child.layout.y == .grows)

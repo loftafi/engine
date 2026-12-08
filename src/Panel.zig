@@ -130,6 +130,7 @@ pub inline fn minimumNeededHeight(
     entity: *const Entity,
     _: f32, //parent_inner_width
 ) f32 {
+    std.debug.assert(entity.visible != .hidden);
     return @max(entity.minimum.height, self.calculateMinimumNeededHeight(entity));
 }
 
@@ -137,6 +138,7 @@ fn calculateMinimumNeededHeight(
     _: *const Panel,
     entity: *const Entity,
 ) f32 {
+    std.debug.assert(entity.visible != .hidden);
     std.debug.assert(entity.type == .panel);
     if (entity.visible == .hidden) return 0;
 
@@ -231,6 +233,7 @@ pub inline fn minimumNeededWidth(
     entity: *const Entity,
     _: f32, //parent_inner_width
 ) f32 {
+    std.debug.assert(entity.visible != .hidden);
     return @max(entity.minimum.width, self.calculateMinimumNeededWidth(entity));
 }
 
@@ -238,6 +241,7 @@ fn calculateMinimumNeededWidth(
     panel: *const Panel,
     entity: *const Entity,
 ) f32 {
+    std.debug.assert(entity.visible != .hidden);
     std.debug.assert(entity.type == .panel);
     if (entity.visible == .hidden) return 0;
     //if (parent.layout.position == .float) return 0;
@@ -517,8 +521,7 @@ pub fn layout(self: *Panel, display: *Display, parent: *Entity) void {
         ),
     }
 
-    // Now that label entity sizes are known, do actual
-    // layout of label text.
+    // Now that entity sizes are known, layout text enside text entities.
     for (self.children.items) |entity| {
         if (entity.visible == .hidden) continue;
         if (entity.layout.position == .float) continue;

@@ -278,6 +278,7 @@ pub inline fn minimumNeededWidth(
     entity: *const Entity,
     _: f32,
 ) f32 {
+    std.debug.assert(entity.visible != .hidden);
     var longest_word: f32 = 0;
     for (entity.type.text_area.paragraphs.items) |paragraph| {
         const children = paragraph.elements.items;
@@ -426,13 +427,14 @@ pub inline fn layout(
     };
 }
 
-// `parent_inner_width` is the maximum space this entity could
-// theoretically grow to. Text might wrap if wider than this.
+/// `parent_inner_width` is the maximum space this entity could
+/// theoretically grow to. Text might wrap if wider than this.
 pub inline fn minimumNeededHeight(
     _: *const TextArea,
     entity: *const Entity,
     parent_inner_width: f32,
 ) f32 {
+    std.debug.assert(entity.visible != .hidden);
     const padding = entity.pad.left + entity.pad.right;
     const inner_width = engine.directional_clamp(
         entity.layout.x,
