@@ -376,7 +376,6 @@ pub fn layout(self: *Panel, display: *Display, parent: *Entity) void {
                         .initial_size = entity.rect.width,
                     };
                     flexible_count += 1;
-                    //err("expandable width={d} -> {d} ec+>{d}", .{ entity.rect.width, new_width, expandable_count});
                 } else if (self.direction == .horizontal_wrap) {
                     // Not expandable. Keep minimum width.
                 } else {
@@ -429,7 +428,6 @@ pub fn layout(self: *Panel, display: *Display, parent: *Entity) void {
                         .initial_size = entity.rect.height,
                     };
                     flexible_count += 1;
-                    //err("expandable height={d} -> {d} ec+>{d}", .{ entity.rect.height, new_height, expandable_count});
                 } else {
                     new_height = inner_height;
                 }
