@@ -547,7 +547,11 @@ pub inline fn setVisibility(
     // If a panel becomes visible, it may not have had a layout calculation.
     if (self.type == .panel and visible == .visible)
         self.type.panel.layout(display, self)
-    else if (self.type == .text_area and visible == .visible) {
+    else if (self.type == .text_area and visible == .hidden) {
+        if (display.findParent(self)) |parent| {
+            parent.recalculateChildWeights();
+        }
+    } else if (self.type == .text_area and visible == .visible) {
         if (display.findParent(self)) |parent| {
             parent.recalculateChildWeights();
             const size = TextArea.layout(self, parent.inner_width());
