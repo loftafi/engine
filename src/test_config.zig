@@ -1,14 +1,13 @@
+var test_repos: [1][]const u8 = .{@import("test_options").repo};
+
 /// Sample configuration settings that areonly intended
 /// for use by the test case code.
-pub fn getTestConfig(io: std.Io) std.Io.Dir.OpenError!Config {
-    const repo = @import("test_options").repo;
+pub fn getTestConfig(_: std.Io) std.Io.Dir.OpenError!Config {
     return .{
         .app_name = "test",
         .app_version = "test",
         .app_id = "test",
-        .bundles = &[_]engine.BundleInfo{
-            .{ .folder = try std.Io.Dir.cwd().openDir(io, repo, .{}) },
-        },
+        .bundles = &test_repos,
         .resource_filter = null,
         .translation_filename = "test translation",
         .full_screen = false,

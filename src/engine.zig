@@ -43,7 +43,7 @@ pub const Config = struct {
     app_org: ?[]const u8 = null,
     app_build: ?[]const u8 = null,
     app_icon_name: ?[]const u8 = null,
-    bundles: []const BundleInfo = &.{},
+    bundles: []const []const u8,
     app_bundle_output: ?[]const u8 = null,
     resource_filter: ?*const fn (name: []const u8, extension: Type) bool = null,
     translation_filename: ?[]const u8 = null,
@@ -73,23 +73,6 @@ else if (builtin.target.os.tag == .linux) // not android but is linux
     .linux
 else
     @compileError("Unsupported platform {t}" ++ builtin.os.tag);
-
-pub const BundleInfo = struct {
-    // Name of the bundle file when using a release mode packaged bundle.
-    filename: ?[]const u8 = null,
-    // Name of the resource folder (pre-bundling) when in development mode.
-    folder: ?std.Io.Dir = null,
-
-    pub fn format(self: *const BundleInfo, out: *std.Io.Writer) std.Io.Writer.Error!void {
-        if (self.filename != null and self.filename.?.len > 0) {
-            _ = try out.write(self.filename.?);
-        } else if (self.folder != null) {
-            _ = try out.writeAll("by_folder");
-        } else {
-            _ = try out.write("null");
-        }
-    }
-};
 
 pub inline fn clamp(min: f32, value: f32, max: f32) f32 {
     if (value < min) return min;
@@ -461,9 +444,6 @@ pub const objc = if (builtin.os.tag == .ios or builtin.os.tag == .macos) @import
 pub const getTestConfig = @import("test_config.zig").getTestConfig;
 pub const headless_display = @import("test_config.zig").headless_display;
 pub const resources_sdl = @import("resources_sdl.zig");
-pub const initResourcesSdl = resources_sdl.initResourcesSdl;
-pub const loadBundleSdl = resources_sdl.loadBundleSdl;
-pub const loadResourceSdl = resources_sdl.loadResourceSdl;
 pub const loadPreferenceData = resources_sdl.loadPreferenceData;
 pub const deletePreferenceData = resources_sdl.deletePreferenceData;
 pub const savePreferenceData = resources_sdl.savePreferenceData;

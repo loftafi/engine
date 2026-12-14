@@ -325,7 +325,7 @@ pub fn create(
         .event_hook = .empty,
         .theme_change = .empty,
         .bucket = bucket,
-        .resources = try .init(gpa, io),
+        .resources = try resources_sdl.init(gpa, io, &config),
         .required_resource = .empty,
         .config = config,
         .mix = mix.?,
@@ -392,8 +392,8 @@ pub fn create(
     }
 
     debug("Initialising resource loader", .{});
-    for (config.bundles) |bundle| {
-        try initResourcesSdl(gpa, io, &display.resources, &config, &bundle);
+    for (config.bundles) |path| {
+        try display.resources.load(gpa, io, std.Io.Dir.cwd(), path, null);
     }
 
     zstbi.init(display.io, display.allocator);
@@ -419,7 +419,7 @@ pub fn create(
     if (config.translation_filename) |translation_filename| {
         try display.requireResourceRecord(translation_filename, .csv);
         if (try display.resources.lookupRandom(translation_filename, .csv)) |resource| {
-            const data = try loadResourceSdl(gpa, io, &display.resources, resource);
+            const data = try display.resources.read(gpa, io, resource);
             defer gpa.free(data);
             try display.translation.loadTranslationData(gpa, data);
             debug("Translation file '{s}' loaded with {d} translations ({f}).", .{
@@ -1065,7 +1065,7 @@ pub fn loadFontResource(
     }
 
     const resource = try self.resources.lookupNewest(name, .font) orelse return error.ResourceNotFound;
-    const font_buffer = try loadResourceSdl(self.allocator, self.io, &self.resources, resource);
+    const font_buffer = try self.resources.read(self.allocator, self.io, resource);
 
     const font = try Font.create(
         self.allocator,
@@ -1089,7 +1089,7 @@ fn loadImage(
     resource: *Resource,
     si: *SurfaceInfo,
 ) (Error || Allocator.Error)!void {
-    si.buffer = loadResourceSdl(self.allocator, self.io, bucket, resource) catch |f| {
+    si.buffer = bucket.read(self.allocator, self.io, resource) catch |f| {
         err("loadResourceSdl failed: {t}", .{f});
         return;
     };
@@ -1492,7 +1492,7 @@ pub fn playBundleResource(
         debug("search audio named \"{s}\" in {d}ms", .{ name, end - start });
 
         start = end;
-        const audio = loadResourceSdl(self.allocator, io, bundle, resource.?) catch |f| {
+        const audio = bundle.read(self.allocator, io, resource.?) catch |f| {
             err("loadResourceSdl failed: {t}", .{f});
             return null;
         };
@@ -3244,9 +3244,11 @@ fn makeBundle(
     display.resources.saveBundle(
         display.allocator,
         display.io,
+        std.Io.Dir.cwd(),
         display.config.app_bundle_output.?,
         display.required_resource,
         &.{},
+        std.Io.Dir.cwd(),
         "/tmp",
     ) catch |e| {
         info("save resource bundle failed. {s} {any}", .{ display.config.app_bundle_output.?, e });
@@ -3916,9 +3918,6 @@ const headless_display = engine.headless_display;
 const Token = @import("Token.zig");
 const EntityParser = @import("EntityParser.zig");
 const resources_sdl = @import("resources_sdl.zig");
-const initResourcesSdl = resources_sdl.initResourcesSdl;
-const loadBundleSdl = resources_sdl.loadBundleSdl;
-const loadResourceSdl = resources_sdl.loadResourceSdl;
 const loadPreferenceData = resources_sdl.loadPreferenceData;
 const deletePreferenceData = resources_sdl.deletePreferenceData;
 const savePreferenceData = resources_sdl.savePreferenceData;

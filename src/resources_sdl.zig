@@ -1,49 +1,51 @@
-/// Loads a bundle file or folder into a `Resources` manager. Checks standard
-/// locations for the existence of the `bundle_filename` or falls back to
-/// loading resources from the `dev_repo` folder.
-///
-/// The reason for existence of this function, is that we need to replace
-/// the `Resources` load bundle function with a custom function that attempts
-/// to use SDL to load resources.
-pub fn initResourcesSdl(
+/// Not ideal to use a global, but it works for now.
+var global_config:engine.Config = undefined;
+
+/// Initialise a resource bundle modified to use the SDL API to
+/// accommodate platform specific file paths and API's.
+pub fn init(gpa: Allocator, io: std.Io, config:*const engine.Config,) Allocator.Error!Resources {
+    global_config = config.*;
+    var bundle: Resources = try .init(gpa, io);
+    bundle.vtable.load = &load;
+    bundle.vtable.read = &read;
+    return bundle;
+}
+
+/// Custom resources `load()` function to allow overriding `loadBundle()`
+/// functionality with the SDL file API on android.
+pub fn load(
+    bundle: *Resources,
     gpa: Allocator,
     io: std.Io,
-    bundle: *Resources,
-    config: *const engine.Config,
-    bundle_info: *const engine.BundleInfo,
-) (Allocator.Error || Resources.Error || engine.Error || std.Io.Dir.StatError ||
-    std.Io.File.StatError || std.Io.File.OpenError)!void {
+    dir: std.Io.Dir,
+    path: []const u8,
+    filter: ?*const fn ([]const u8, Resources.Type) bool,
+) Resources.Error!void {
     const start = std.Io.Timestamp.now(io, .real).toMilliseconds();
+    
+    const pathz = try gpa.dupeSentinel(u8, path, 0);
+    defer gpa.free(pathz);
 
-    if (bundle_info.folder) |*folder| {
-        if (bundle.loadDirectory(gpa, io, folder, "", config.resource_filter)) |loaded| {
-            if (loaded) {
-                const end = std.Io.Timestamp.now(io, .real).toMilliseconds();
-                info("initResourcesSdl() Dev Resource folder loaded from '{any}' in {d}ms.", .{ folder, end - start });
-                return;
-            } else {
-                err("No resources loaded into bundle from {any}", .{folder});
-            }
-        } else |e| {
-            err("initResourcesSdl() error loading repo from '{any}'. {any}", .{ folder, e });
-        }
+    var stat: sdl.SDL_PathInfo = undefined;
+    if (!sdl.SDL_GetPathInfo(pathz.ptr, &stat)) {
+        return error.FileNotFound;
     }
 
-    if (bundle_info.filename) |filename| {
-        if (filename.len > 0) {
+    switch (stat.type) {
+        sdl.SDL_PATHTYPE_FILE => {
             // Try to load bundle from current/default path.
-            if (loadBundleSdl(bundle, filename)) |loaded| {
+            if (loadBundleSdl(bundle, path)) |loaded| {
                 if (loaded) {
                     const end = std.Io.Timestamp.now(io, .real).toMilliseconds();
-                    info("initResourcesSdl() Resource list loaded from bundle '{s}' in {d}ms.", .{ filename, end - start });
+                    info("initResourcesSdl() Resource list loaded from bundle '{s}' in {d}ms.", .{ path, end - start });
                     return;
                 }
             } else |e| {
-                warn("initResourcesSdl() did not load bundle filename '{s}'. {any}", .{ filename, e });
+                warn("initResourcesSdl() did not load bundle filename '{s}'. {any}", .{ path, e });
             }
 
             // Try and find bundle in alternate locations
-            if (try find_base_folder(gpa, filename)) |bf| {
+            if (try find_base_folder(gpa, path)) |bf| {
                 defer gpa.free(bf);
                 info("find_base_folder returned: {s}", .{bf});
 
@@ -62,8 +64,24 @@ pub fn initResourcesSdl(
                     }
                 }
             }
-            err("initResourcesSdl() could not find bundle '{s}'.", .{filename});
-        }
+            err("initResourcesSdl() could not find bundle '{s}'.", .{path});
+        },
+        sdl.SDL_PATHTYPE_DIRECTORY => {
+            if (bundle.internalLoadDirectory(gpa, io, dir, path, filter)) |loaded| {
+                if (loaded) {
+                    const end = std.Io.Timestamp.now(io, .real).toMilliseconds();
+                    info("load() Dev Resource folder loaded from '{any}' in {d}ms.", .{ path, end - start });
+                    return;
+                } else {
+                    err("No resources loaded into bundle from {any}", .{path});
+                }
+            } else |e| {
+                err("initResourcesSdl() error loading repo from '{any}'. {any}", .{ path, e });
+            }
+        },
+        else => {
+            return error.FileNotFound;
+        },
     }
 }
 
@@ -72,7 +90,7 @@ pub fn initResourcesSdl(
 fn find_base_folder(
     allocator: Allocator,
     expected_file: []const u8,
-) error{ OutOfMemory, ResourceReadError }!?[]const u8 {
+) Allocator.Error!?[]const u8 {
 
     // First check in the SDL reported base path.
     if (sdl.SDL_GetBasePath()) |sdl_base| {
@@ -137,26 +155,6 @@ fn make_sdl_file_path(
     trace("make_sdl_file_path() check file {s} exists return=false", .{buffer.items[0..buffer.items.len]});
     return null;
 }
-/// Try and load using SDL first, otherwise, use the normal resource loader.
-pub inline fn loadResourceSdl(
-    allocator: Allocator,
-    io: std.Io,
-    bundle: *Resources,
-    resource: *Resource,
-) error{ OutOfMemory, ResourceNotFound, ResourceReadError, Canceled }![]const u8 {
-    if (resource.bundle_offset != null) {
-        // load resource using sdl
-        return readResourceSdl(allocator, io, bundle, resource);
-    } else {
-        // load resource using file system
-        const data = bundle.loadResource(allocator, io, resource) catch |e| {
-            if (e == error.OutOfMemory) return error.OutOfMemory;
-            if (e == error.FileNotFound) return error.ResourceNotFound;
-            return error.ResourceReadError;
-        };
-        return data;
-    }
-}
 
 /// Returns an error if bundle was not loaded for any reason.
 pub fn loadBundleSdl(
@@ -194,8 +192,7 @@ pub fn loadBundleSdl(
         const resource_type = try read_u8(input);
         r.resource = @fromBackingInt(@intCast(resource_type));
         r.uid = try read_u64(input);
-        r.size = try read_u32(input);
-        r.filename = bundle_filename_z;
+        const size = try read_u32(input);
         const sentence_count = try read_u8(input);
         for (0..sentence_count) |_| {
             const name_len: u8 = try read_u8(input);
@@ -203,45 +200,54 @@ pub fn loadBundleSdl(
             const text = try self.arena.allocator().dupe(u8, buffer[0..name_len]);
             try r.sentences.append(self.arena.allocator(), text);
         }
-        r.bundle_offset = try read_u64(input);
+        const bundle_offset = try read_u64(input);
 
-        try Resources.registerResource(self, r, null);
+        r.location = .{
+            .bundle = .{
+                .bundle = undefined, //file, // normally a zig file handle
+                .filename = try self.string_bucket.addZ(bundle_filename),
+                .size = size,
+                .offset = bundle_offset,
+            },
+        };
+
+        try Resources.registerResource(self, r);
     }
 
-    try self.bundle_files.append(self.arena.allocator(), bundle_filename_z);
+    //try self.bundle_files.append(self.arena.allocator(), bundle_filename_z);
     return true;
 }
 
-fn readResourceSdl(
+fn read(
+    _: *Resources,
     gpa: Allocator,
     io: std.Io,
-    bundle: *Resources,
-    resource: *Resource,
-) error{ OutOfMemory, ResourceNotFound, ResourceReadError, Canceled }![]const u8 {
-    if (resource.bundle_offset == null) {
-        err("sdl_read_data called on resource that belongs on disk (not in bundle) {s}", .{resource.filename.?});
-        return error.ResourceNotFound;
+    resource: *const Resource,
+) Resources.Error![]const u8 {
+    switch (resource.location) {
+        .bundle => |*b| {
+            return try sdlReadFileSlice(gpa, io, b.filename, b.offset, b.size);
+        },
+        .folder => |*f| {
+            // Resource is a file named in a folder. Read as a file
+            return try f.dir.readFileAlloc(io, f.filename, gpa, .unlimited);
+        },
+        else => {
+            err("sdl_read_data called on resource without folder or bundle. {q} ", .{resource.sentences.last() orelse "",});
+            return error.FileNotFound;
+        },
     }
-    if (resource.bundle_offset) |bundle_offset| {
-        {
-            try bundle.used_resources_rwlock.lock(io);
-            defer bundle.used_resources_rwlock.unlock(io);
-            if (bundle.used_resources) |*manifest| {
-                try manifest.put(bundle.arena.allocator(), resource.uid, resource);
-            }
-        }
-        return try sdl_load_file_byte_slice(gpa, io, resource.filename.?, bundle_offset, resource.size);
-    }
-    return error.ResourceNotFound;
+    return error.FileNotFound;
 }
 
-fn sdl_load_file_byte_slice(
+/// Read a slice a file using the SDL file API
+fn sdlReadFileSlice(
     gpa: Allocator,
     io: std.Io,
     bundle_filename: []const u8,
     offset: usize,
     size: usize,
-) error{ OutOfMemory, ResourceNotFound, ResourceReadError }![]u8 {
+) (Allocator.Error||std.Io.Reader.Error)![]u8 {
     const bundle_filename_z = try gpa.dupeSentinel(u8, bundle_filename, 0);
     defer gpa.free(bundle_filename_z);
 
@@ -251,7 +257,7 @@ fn sdl_load_file_byte_slice(
     const in = sdl.SDL_IOFromFile(bundle_filename_z.ptr, "rb");
     if (in == null) {
         err("Open bundle (to read from {d}) failed: {s}", .{ offset, bundle_filename });
-        return error.ResourceReadError;
+        return std.Io.Reader.Error.ReadFailed;
     }
     const input = in.?;
     defer _ = sdl.SDL_CloseIO(input);
@@ -259,7 +265,7 @@ fn sdl_load_file_byte_slice(
 
     if (sdl.SDL_SeekIO(input, @intCast(offset), sdl.SDL_IO_SEEK_SET) == -1) {
         err("Seek file failed: {s} {d} {d}", .{ bundle_filename, offset, size });
-        return error.ResourceReadError;
+        return std.Io.Reader.Error.ReadFailed;
     }
     timer.seeked();
 
@@ -272,7 +278,7 @@ fn sdl_load_file_byte_slice(
         return buffer;
     }
     err("SDL ReadIO from bundle file failed: {s}", .{bundle_filename});
-    return error.ResourceReadError;
+    return std.Io.Reader.Error.ReadFailed;
 }
 
 inline fn read_u8(i: *sdl.SDL_IOStream) (Resources.Error)!u8 {
@@ -581,12 +587,12 @@ pub const TraceLoad = struct {
     }
 
     pub fn log(self: *TraceLoad, offset: usize) void {
-        const read = std.Io.Timestamp.now(self.io, .real).toMilliseconds();
+        const readTime = std.Io.Timestamp.now(self.io, .real).toMilliseconds();
         trace("readBundle open={d}ms seek={d}ms alloc={d}ms read={d}ms (offset={d})", .{
             self.open - self.start,
             self.seek - self.open,
             self.alloc - self.seek,
-            read - self.alloc,
+            readTime - self.alloc,
             offset,
         });
     }
@@ -610,10 +616,10 @@ test "load_save_preferences" {
     try expectEqual(null, none);
 
     try savePreferenceData(gpa, io, &test_config, filename, data);
-    const read = try loadPreferenceData(gpa, &test_config, filename);
-    try expect(read != null);
-    defer gpa.free(read.?);
-    try expectEqualStrings(data, read.?);
+    const read1 = try loadPreferenceData(gpa, &test_config, filename);
+    try expect(read1 != null);
+    defer gpa.free(read1.?);
+    try expectEqualStrings(data, read1.?);
 
     const data2 = "file\ndata2";
     try savePreferenceData(gpa, io, &test_config, filename, data2);
