@@ -79,6 +79,7 @@ pub const Tag = enum(u8) {
     end,
     vertical,
     horizontal,
+    horizontal_wrap,
     stretch,
     fit,
     fill,

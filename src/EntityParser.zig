@@ -287,6 +287,12 @@ pub fn readAttributes(
                 entity.type.panel.direction = .horizontal;
                 token.* = try token.next();
             },
+            .horizontal_wrap => {
+                if (entity.type != .panel)
+                    return error.UnexpectedToken;
+                entity.type.panel.direction = .horizontal_wrap;
+                token.* = try token.next();
+            },
             .choosable => {
                 if (entity.type != .panel)
                     return error.UnexpectedToken;
