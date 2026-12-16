@@ -8,6 +8,9 @@ type: enum {
     mouse_down,
     mouse_enter,
     mouse_exit,
+    scroll_start,
+    scroll_update,
+    scroll_end,
 } = .unknown,
 
 key: Key = .unknown,

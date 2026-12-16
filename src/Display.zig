@@ -2522,6 +2522,15 @@ inline fn handleMouseUpEvent(
                 display.scrolling.?.offset.x,
                 display.scrolling.?.offset.y,
             });
+            switch (display.scrolling.?.type) {
+                .text_area => |*t| {
+                    try t.on_ui_event.call(display, display.scrolling.?, &.{ .type = .scroll_end });
+                },
+                .panel => |*p| {
+                    try p.on_ui_event.call(display, display.scrolling.?, &.{ .type = .scroll_end });
+                },
+                else => {},
+            }
             display.scrolling = null;
             return;
         }
@@ -2687,6 +2696,16 @@ inline fn handleMouseMotionEvent(
 
         if (!scrollable.scroll.y) entity.offset.y = 0;
         if (!scrollable.scroll.x) entity.offset.x = 0;
+
+        switch (display.scrolling.?.type) {
+            .text_area => |*t| {
+                try t.on_ui_event.call(display, display.scrolling.?, &.{ .type = .scroll_update });
+            },
+            .panel => |*p| {
+                try p.on_ui_event.call(display, display.scrolling.?, &.{ .type = .scroll_update });
+            },
+            else => {},
+        }
 
         trace("scrolling panel {s}. scrollable.size={d}x{d} panel.size={d}x{d}. draw.offset={d}x{d}", .{
             entity.name,
